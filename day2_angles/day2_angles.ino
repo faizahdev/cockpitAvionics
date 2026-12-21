@@ -1,7 +1,8 @@
 #include <Wire.h>
 
 const int MPU_ADDR = 0x68;
-
+float pitchGyro = 0; 
+unsigned long lastTime = 0; 
 void setup() {
   // put your setup code here, to run once:
   Serial.begin(9600);
@@ -12,10 +13,17 @@ void setup() {
   Wire.write(0);  //turn sleep mode off (now ON)
   Wire.endTransmission(); 
 
+  lastTime = millis(); // starting it fresh since startup may include some time. 
+
 }
 
 void loop() {
   // put your main code here, to run repeatedly:
+  unsigned long currTime = millis(); 
+  float numerator = currTime - lastTime;
+  float dt = numerator / 1000.0; 
+  lastTime = currTime; 
+
   Wire.beginTransmission(MPU_ADDR); 
   Wire.write(0x3B);  // accelerometer data starting
   Wire.endTransmission(false); 
@@ -34,15 +42,44 @@ void loop() {
   float ayf = ay; 
   float azf = az; 
 
-  float pitch = atan2(axf, sqrt((ayf*ayf)+(azf*azf))) * RAD_TO_DEG; 
-  float roll = atan2(ayf, azf) * RAD_TO_DEG; 
+  Wire.beginTransmission(MPU_ADDR); 
+  Wire.write(0x43); 
+  Wire.endTransmission(false); 
+  Wire.requestFrom(MPU_ADDR, 6); 
+
+  int16_t gx = Wire.read() << 8; 
+  gx = gx | Wire.read(); 
+
+  int16_t gy = Wire.read() << 8; 
+  gy = gy | Wire.read(); 
+
+  int16_t gz = Wire.read() << 8; 
+  gz = gz | Wire.read(); 
+
+  float gxRate = gx / 131.0; 
+  float gyRate = gy/131.0;
+
+   pitchGyro = pitchGyro + gyRate*dt; 
+
+  //Serial.print("gx:"); 
+  //Serial.print(gxRate); 
+  //Serial.print(", gy:"); 
+  //Serial.println(gyRate); 
+
+
+   float pitch = atan2(axf, sqrt((ayf*ayf)+(azf*azf))) * RAD_TO_DEG; 
+  // float roll = atan2(ayf, azf) * RAD_TO_DEG; 
 
 
   Serial.print("pitch:"); 
   Serial.print(pitch); 
 
-  Serial.print(", roll:"); 
-  Serial.println(roll); 
+  Serial.print(", pitchGyro:"); 
+  Serial.println(pitchGyro); 
+
+
+  //Serial.print(", roll:"); 
+  //Serial.println(roll); 
 
   delay(100); 
 
