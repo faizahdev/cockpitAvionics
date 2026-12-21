@@ -3,9 +3,13 @@
 const int MPU_ADDR = 0x68;
 float pitchGyro = 0; 
 unsigned long lastTime = 0; 
-float pitchFiltered = 9; 
+float pitchFiltered = 0; 
+float gyBias = 0; 
+
+
 void setup() {
   // put your setup code here, to run once:
+  long sum = 0; 
   Serial.begin(9600);
   Wire.begin(); 
 
@@ -13,6 +17,28 @@ void setup() {
   Wire.write(0x6B); //0x6B is the power settings
   Wire.write(0);  //turn sleep mode off (now ON)
   Wire.endTransmission(); 
+
+  
+  for(int i = 0; i < 500; i++)
+  {
+    Wire.beginTransmission(MPU_ADDR); 
+    Wire.write(0x43); 
+    Wire.endTransmission(false); 
+    Wire.requestFrom(MPU_ADDR, 4);
+
+    int16_t gx = Wire.read() << 8; 
+    gx = gx | Wire.read(); 
+
+    int16_t gy = Wire.read() << 8; 
+    gy = gy | Wire.read(); 
+
+    sum+=gy; 
+    delay(2); 
+  }
+
+  gyBias = sum/500.0; 
+  Serial.print("gyBias:"); 
+  Serial.println(gyBias); 
 
   lastTime = millis(); // starting it fresh since startup may include some time. 
 
@@ -57,8 +83,8 @@ void loop() {
   int16_t gz = Wire.read() << 8; 
   gz = gz | Wire.read(); 
 
-  float gxRate = gx / 131.0; 
-  float gyRate = gy/131.0;
+  float gxRate = gx/ 131.0; 
+  float gyRate = (gy-gyBias)/131.0;
 
    pitchGyro = pitchGyro + gyRate*dt; 
 
