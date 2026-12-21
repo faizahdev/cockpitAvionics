@@ -3,6 +3,7 @@
 const int MPU_ADDR = 0x68;
 float pitchGyro = 0; 
 unsigned long lastTime = 0; 
+float pitchFiltered = 9; 
 void setup() {
   // put your setup code here, to run once:
   Serial.begin(9600);
@@ -68,6 +69,7 @@ void loop() {
 
 
    float pitch = atan2(axf, sqrt((ayf*ayf)+(azf*azf))) * RAD_TO_DEG; 
+   pitchFiltered = 0.98 * (pitchFiltered+gyRate*dt) + 0.02 * pitch; 
   // float roll = atan2(ayf, azf) * RAD_TO_DEG; 
 
 
@@ -75,7 +77,10 @@ void loop() {
   Serial.print(pitch); 
 
   Serial.print(", pitchGyro:"); 
-  Serial.println(pitchGyro); 
+  Serial.print(pitchGyro); 
+
+  Serial.print(", pitchFiltered:"); 
+  Serial.println(pitchFiltered); 
 
 
   //Serial.print(", roll:"); 
