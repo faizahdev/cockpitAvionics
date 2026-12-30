@@ -5,11 +5,13 @@ float pitchGyro = 0;
 unsigned long lastTime = 0; 
 float pitchFiltered = 0; 
 float gyBias = 0; 
-
+float gxBias = 0; 
+float rollFiltered = 0; 
 
 void setup() {
   // put your setup code here, to run once:
   long sum = 0; 
+  long sumX = 0; 
   Serial.begin(9600);
   Wire.begin(); 
 
@@ -33,13 +35,46 @@ void setup() {
     gy = gy | Wire.read(); 
 
     sum+=gy; 
+    sumX+= gx; 
     delay(2); 
   }
 
   gyBias = sum/500.0; 
+  gxBias = sumX/500.0; 
   Serial.print("gyBias:"); 
   Serial.println(gyBias); 
+  Serial.print("gxBias:"); 
+  Serial.println(gxBias); 
 
+ 
+
+  Wire.beginTransmission(MPU_ADDR); 
+  Wire.write(0x3B); 
+  Wire.endTransmission(false); 
+  Wire.requestFrom(MPU_ADDR, 6); 
+
+  int16_t ax = Wire.read() << 8; 
+  ax = ax | Wire.read(); 
+
+  int16_t ay = Wire.read() << 8; 
+  ay = ay | Wire.read(); 
+
+  int16_t az = Wire.read() << 8; 
+  az = az | Wire.read(); 
+
+  float axf = ax; 
+  float ayf = ay; 
+  float azf = az; 
+
+  
+  rollFiltered = atan2(ayf, azf) * RAD_TO_DEG;
+  pitchFiltered = atan2(axf, sqrt((ayf*ayf)+(azf*azf))) * RAD_TO_DEG;
+
+  Serial.print("startPitch:");
+  Serial.println(pitchFiltered);
+  Serial.print("startRoll:");
+  Serial.println(rollFiltered);
+  
   lastTime = millis(); // starting it fresh since startup may include some time. 
 
 }
@@ -83,7 +118,7 @@ void loop() {
   int16_t gz = Wire.read() << 8; 
   gz = gz | Wire.read(); 
 
-  float gxRate = gx/ 131.0; 
+  float gxRate = (gx-gxBias)/ 131.0; 
   float gyRate = (gy-gyBias)/131.0;
 
    pitchGyro = pitchGyro + gyRate*dt; 
@@ -96,21 +131,19 @@ void loop() {
 
    float pitch = atan2(axf, sqrt((ayf*ayf)+(azf*azf))) * RAD_TO_DEG; 
    pitchFiltered = 0.98 * (pitchFiltered+gyRate*dt) + 0.02 * pitch; 
-  // float roll = atan2(ayf, azf) * RAD_TO_DEG; 
+   float roll = atan2(ayf, azf) * RAD_TO_DEG; 
+   rollFiltered = 0.98*(rollFiltered+gxRate*dt) + 0.02 * roll; 
 
 
-  Serial.print("pitch:"); 
-  Serial.print(pitch); 
+  Serial.print("pitchFiltered:"); 
+  Serial.print(pitchFiltered); 
 
-  Serial.print(", pitchGyro:"); 
-  Serial.print(pitchGyro); 
+  Serial.print(", roll:"); 
+  Serial.print(roll); 
 
-  Serial.print(", pitchFiltered:"); 
-  Serial.println(pitchFiltered); 
+  Serial.print(", rollFiltered:"); 
+  Serial.println(rollFiltered); 
 
-
-  //Serial.print(", roll:"); 
-  //Serial.println(roll); 
 
   delay(100); 
 
